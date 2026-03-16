@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Our Love Story - Date Tracker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400;1,600&family=Lato:wght@300;400&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        :root {
+            --bg-warm: #fefdfa; --text-dark: #3a3a3a; --border-soft: #e8e4d8;
+            --p-pink: #ffd1dc; --p-blue: #c1e1ec; --p-green: #d5e8d4; --p-orange: #ffebd2; --gold: #b08d1a;
+        }
+
+        body { font-family: 'Lato', sans-serif; margin: 0; display: flex; height: 100vh; background-color: var(--bg-warm); color: var(--text-dark); overflow: hidden; }
+
+        #password-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-warm); z-index: 1000; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        
+        #sidebar { width: 280px; background-color: #ffffff; border-right: 1px solid var(--border-soft); padding: 40px 20px; display: flex; flex-direction: column; overflow-y: auto; }
+        .sidebar-section-title { font-family: 'Playfair Display', serif; font-size: 22px; margin: 25px 0 15px 10px; font-style: italic; border-bottom: 1px solid var(--border-soft); padding-bottom: 5px; }
+        .nav-item { padding: 10px 15px; cursor: pointer; border-radius: 12px; transition: all 0.2s; font-family: 'Playfair Display', serif; font-size: 17px; margin-bottom: 5px; }
+        .nav-item:hover { transform: translateX(5px); background: rgba(0,0,0,0.02); }
+        .nav-item.active { font-weight: 600; border-left: 4px solid var(--text-dark); background: #fafafa; }
+
+        #main-container { flex-grow: 1; padding: 40px 60px; overflow-y: auto; position: relative; }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; }
+        .header-section { text-align: center; margin-bottom: 40px; }
+        .header-section h1 { font-family: 'Playfair Display', serif; font-size: 42px; margin: 0; font-weight: 400; }
+
+        #content-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 25px; }
+        .card { background: white; border: 1px solid var(--border-soft); border-radius: 20px; padding: 30px 20px; text-align: center; cursor: pointer; transition: all 0.3s ease; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 150px; background-size: cover; background-position: center; position: relative; overflow: hidden; }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+        .card-overlay { position: absolute; inset: 0; background: rgba(255,255,255,0.7); display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; }
+        .card-main-title { font-family: 'Playfair Display', serif; font-size: 22px; margin-bottom: 8px; z-index: 1; }
+        .pill { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; padding: 4px 12px; border-radius: 20px; margin: 2px; z-index: 1; }
+        .occasion-pill { background: #fff; border: 1px solid var(--gold); color: var(--gold); font-weight: 600; }
+
+        #detail-view, #favorites-view { display: none; background: white; border-radius: 30px; padding: 60px; border: 1px solid var(--border-soft); animation: fadeIn 0.4s ease; }
+        .detail-grid, .fav-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 30px; }
+        .detail-box, .fav-column { padding: 25px; background: var(--bg-warm); border-radius: 15px; border: 1px solid var(--border-soft); }
+        .detail-box h3, .fav-column h3 { font-family: 'Playfair Display', serif; margin-top: 0; border-bottom: 1px solid #ddd; padding-bottom: 8px; font-style: italic; text-align: center; }
+        .fav-item { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee; cursor: pointer; }
+        .fav-item:hover { color: var(--gold); }
+        .occasion-celebration { text-align: center; color: var(--gold); font-family: 'Playfair Display', serif; font-size: 20px; margin: 20px 0; font-style: italic; }
+
+        #modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,252,245,0.9); backdrop-filter: blur(4px); justify-content: center; align-items: center; z-index: 100; }
+        .modal { background: white; padding: 40px; border-radius: 25px; width: 550px; max-height: 85vh; overflow-y: auto; border: 1px solid var(--border-soft); box-shadow: 0 30px 60px rgba(0,0,0,0.1); }
+        .form-row { display: flex; gap: 10px; margin-bottom: 15px; }
+        input, textarea { width: 100%; padding: 12px; border: 1px solid var(--border-soft); border-radius: 10px; font-family: 'Lato'; box-sizing: border-box; }
+        .optional-section { display: none; border-top: 1px dashed var(--border-soft); padding-top: 20px; margin-top: 20px; }
+        .toggle-btn { display: block; background: none; border: none; color: #aaa; cursor: pointer; font-family: 'Playfair Display'; font-style: italic; text-decoration: underline; margin: 20px auto; }
+        .form-btn { font-family: 'Playfair Display', serif; padding: 15px; border-radius: 12px; cursor: pointer; border: none; font-size: 16px; transition: 0.2s; }
+        
+        .memory-photo { max-height: 350px; width: auto; max-width: 100%; border-radius: 12px; margin: 25px auto; display: block; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 8px solid #fff; }
+        .upload-area { margin: 15px 0; padding: 10px; border: 1px dashed var(--border-soft); text-align: center; border-radius: 10px; }
+        
+        .location-hero { width: 100%; height: 180px; background-size: cover; background-position: center; border-radius: 20px; margin-bottom: 30px; display: flex; align-items: flex-end; padding: 25px; box-sizing: border-box; border: 1px solid var(--border-soft); position: relative; overflow: hidden; }
+        .location-hero h1 { color: white; margin: 0; text-shadow: 0 2px 10px rgba(0,0,0,0.4); font-family: 'Playfair Display', serif; font-size: 36px; z-index: 2; position: relative; }
+        .location-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.5), transparent); z-index: 1; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="password-overlay">
+        <h2 style="font-family: 'Playfair Display';">Our Memories</h2>
+        <input type="password" id="pass-input" placeholder="The Secret Word..." style="width: 250px; text-align: center;">
+        <button class="form-btn" onclick="checkPassword()" style="margin-top: 20px; background: var(--p-pink); width: 250px;">Unlock</button>
+    </div>
+
+    <nav id="sidebar">
+        <div class="sidebar-section-title">Insights</div>
+        <div class="nav-item" id="nav-favs" onclick="showFavoritesPage()">✨ Our Favorites</div>
+        <div class="sidebar-section-title">Our Dates</div>
+        <div class="nav-item active" id="nav-all" onclick="setFilter('all', 'Our Dates')">All Memories</div>
+        <div id="category-list"></div>
+        <div class="sidebar-section-title">Our Occasions</div>
+        <div id="occasion-list"></div>
+    </nav>
+
+    <main id="main-container">
+        <div class="top-bar">
+            <div id="nav-back-container"></div>
+            <button id="add-btn" onclick="openModal()" style="background:white; border:1px solid var(--border-soft); padding:10px 20px; border-radius:25px; font-family:'Playfair Display'; cursor:pointer;">+ New Memory</button>
+        </div>
+        <div id="dashboard-view">
+            <div class="header-section"><h1 id="main-heading">Our favorite spots...</h1></div>
+            <div id="content-view"></div>
+        </div>
+        <div id="detail-view"></div>
+        <div id="favorites-view"></div>
+    </main>
+
+    <div id="modal-overlay">
+        <div class="modal">
+            <h2 id="modal-title" style="font-family:'Playfair Display'; text-align: center;">Capture a Memory</h2>
+            <input type="hidden" id="edit-id">
+            <input list="cat-options" id="in-cat" placeholder="Category *">
+            <datalist id="cat-options"></datalist>
+            <div class="form-row" style="margin-top:15px;">
+                <input list="place-options" id="in-place" placeholder="Place *">
+                <datalist id="place-options"></datalist>
+                <input type="date" id="in-when">
+            </div>
+            <div class="form-row">
+                <input type="text" id="in-title" placeholder="Title (Optional)">
+                <input type="text" id="in-occasion" placeholder="Occasion (Optional)">
+            </div>
+            <textarea id="in-details" placeholder="Overall memory..."></textarea>
+            
+            <div class="upload-area">
+                <label style="font-size: 12px; color: #888;">Memory Photo (Optional)</label>
+                <input type="file" id="in-img" accept="image/*">
+            </div>
+
+            <button id="extra-toggle-btn" class="toggle-btn" onclick="document.getElementById('opt-fields').style.display='block'; this.style.display='none'">+ Add extra details</button>
+            <div id="opt-fields" class="optional-section">
+                <div class="form-row"><textarea id="rev-him" placeholder="His Review"></textarea><textarea id="rev-her" placeholder="Her Review"></textarea></div>
+                <div class="form-row"><input type="number" id="rate-him" placeholder="His Rating"><input type="number" id="rate-her" placeholder="Her Rating"></div>
+                <div class="form-row"><input type="text" id="wore-him" placeholder="What he wore"><input type="text" id="wore-her" placeholder="What she wore"></div>
+                <div class="form-row"><input type="text" id="order-him" placeholder="What he ordered"><input type="text" id="order-her" placeholder="What she ordered"></div>
+                <div class="form-row"><textarea id="fav-him" placeholder="His favorite part"></textarea><textarea id="fav-her" placeholder="Her favorite part"></textarea></div>
+            </div>
+            <div style="display:flex; gap:10px; margin-top: 20px;">
+                <button class="form-btn" onclick="closeModal()" style="flex:1; background:#eee;">Cancel</button>
+                <button id="save-memory-btn" class="form-btn" onclick="saveDate()" style="flex:2; background:var(--p-pink); font-weight:600;">Save Memory</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const _URL = "https://chqwrcumhybkhlkjmsms.supabase.co";
+        const _KEY = "sb_publishable_cWKcOrlTnzHBuRt-eBBT-A_7rGD3BUy";
+        const supabaseClient = supabase.createClient(_URL, _KEY);
+
+        let dates = [], locations = [];
+        let filterMode = 'all', filterValue = '', currentLevel = 'PLACES', selectedPlace = '', favCategoryFilter = 'All';
+        const palette = ['#ffd1dc', '#c1e1ec', '#d5e8d4', '#ffebd2'];
+        let categoryColors = {};
+
+        function checkPassword() {
+            if(document.getElementById('pass-input').value.toUpperCase() === "WEDGIE") {
+                document.getElementById('password-overlay').style.display = 'none';
+                init();
+            } else { alert("Incorrect word."); }
+        }
+
+        async function init() { 
+            await fetchData();
+            renderSidebar(); 
+            renderContent(); 
+            updateDatalists(); 
+        }
+
+        async function fetchData() {
+            try {
+                const { data: dData } = await supabaseClient.from('dates').select('*').order('when', { ascending: false, nullsFirst: false });
+                const { data: lData } = await supabaseClient.from('locations').select('*');
+                dates = dData || [];
+                locations = lData || [];
+                // Auto-cleanup: if a location exists but has no memories, it's irrelevant.
+                const usedPlaces = new Set(dates.map(d => d.place));
+                locations = locations.filter(l => usedPlaces.has(l.name));
+            } catch (e) { console.error("Sync error:", e); }
+        }
+
+        function updateDatalists() {
+            document.getElementById('cat-options').innerHTML = [...new Set(dates.map(d => d.category))].map(c => `<option value="${c}">`).join('');
+            document.getElementById('place-options').innerHTML = [...new Set(dates.map(d => d.place))].map(p => `<option value="${p}">`).join('');
+        }
+
+        function renderSidebar() {
+            const catList = document.getElementById('category-list'), occList = document.getElementById('occasion-list');
+            catList.innerHTML = ''; occList.innerHTML = '';
+            
+            const cats = [...new Set(dates.map(d => d.category))];
+            cats.forEach((cat, i) => {
+                if(!categoryColors[cat]) categoryColors[cat] = palette[i % palette.length];
+                const div = createNavItem(cat, () => { resetViews(); setFilter('category', cat); }, categoryColors[cat]);
+                if(filterMode === 'category' && filterValue === cat) div.classList.add('active');
+                catList.appendChild(div);
+            });
+
+            const occs = [...new Set(dates.filter(d => d.occasion && d.occasion.trim() !== "").map(d => d.occasion))];
+            occs.forEach(occ => {
+                const div = createNavItem(occ, () => { resetViews(); setFilter('occasion', occ); }, '#fff');
+                div.style.border = '1px solid var(--border-soft)';
+                if(filterMode === 'occasion' && filterValue === occ) div.classList.add('active');
+                occList.appendChild(div);
+            });
+        }
+
+        function createNavItem(text, action, color) {
+            const div = document.createElement('div');
+            div.className = 'nav-item'; div.style.backgroundColor = color; div.innerText = text; div.onclick = action;
+            return div;
+        }
+
+        function renderContent() {
+            resetViews();
+            document.getElementById('dashboard-view').style.display = 'block';
+            const view = document.getElementById('content-view'), heading = document.getElementById('main-heading'), navBack = document.getElementById('nav-back-container');
+            view.innerHTML = ''; navBack.innerHTML = '';
+
+            let filtered = dates;
+            if(filterMode === 'category') filtered = dates.filter(d => d.category === filterValue);
+            if(filterMode === 'occasion') filtered = dates.filter(d => d.occasion === filterValue);
+
+            if (currentLevel === 'PLACES') {
+                heading.innerText = filterMode === 'all' ? "Our favorite spots..." : `${filterValue} Spots`;
+                [...new Set(filtered.map(d => d.place))].forEach(p => {
+                    const locData = locations.find(l => l.name === p);
+                    const card = document.createElement('div'); card.className = 'card';
+                    if(locData?.image_url) card.style.backgroundImage = `url(${locData.image_url})`;
+                    card.innerHTML = `<div class="card-overlay"><span class="card-main-title">${p}</span></div>`;
+                    card.onclick = () => { currentLevel = 'DATES'; selectedPlace = p; renderContent(); };
+                    view.appendChild(card);
+                });
+            } else {
+                const locData = locations.find(l => l.name === selectedPlace);
+                navBack.innerHTML = `
+                    <div style="display:flex; gap:15px; align-items:center; margin-bottom:10px;">
+                        <span style="cursor:pointer; color:#aaa; font-style:italic;" onclick="currentLevel='PLACES'; renderContent();">← Back to Places</span>
+                        <label class="pill" style="background:var(--p-blue); cursor:pointer; font-size:9px;">Update Cover <input type="file" hidden onchange="uploadLocationCover(this, '${selectedPlace}')"></label>
+                    </div>`;
+                
+                const hero = document.createElement('div');
+                hero.className = 'location-hero';
+                if(locData?.image_url) hero.style.backgroundImage = `url(${locData.image_url})`;
+                else hero.style.backgroundColor = 'var(--p-orange)';
+                hero.innerHTML = `<h1>${selectedPlace}</h1>`;
+                view.appendChild(hero);
+                heading.innerText = "";
+
+                filtered.filter(d => d.place === selectedPlace).forEach(d => {
+                    const card = document.createElement('div'); card.className = 'card';
+                    const displayTitle = d.title || formatDate(d.when);
+                    card.innerHTML = `<span class="card-main-title">${displayTitle}</span>
+                        <div><span class="pill" style="background:${categoryColors[d.category] || '#eee'}">${d.category}</span>
+                        ${d.occasion ? `<span class="pill occasion-pill">✨ ${d.occasion}</span>` : ''}</div>`;
+                    card.onclick = () => showFullMemory(d);
+                    view.appendChild(card);
+                });
+            }
+        }
+
+        async function uploadLocationCover(input, placeName) {
+            if(!input.files || input.files.length === 0) return;
+            const file = input.files[0];
+            // Sanitizing filename for web safety
+            const cleanName = file.name.replace(/[^a-z0-9.]/gi, '_').toLowerCase();
+            const path = `covers/${Date.now()}_${cleanName}`;
+            try {
+                const { error } = await supabaseClient.storage.from('photos').upload(path, file);
+                if(error) throw error;
+                const imgUrl = `${_URL}/storage/v1/object/public/photos/${path}`;
+                await supabaseClient.from('locations').upsert({ name: placeName, image_url: imgUrl });
+                await fetchData(); renderContent();
+            } catch (err) { alert("Upload failed: " + err.message); }
+        }
+
+        function showFullMemory(d) {
+            resetViews(); document.getElementById('detail-view').style.display = 'block';
+            const memoryJson = JSON.stringify(d).replace(/'/g, "&apos;");
+            document.getElementById('nav-back-container').innerHTML = `<div style="display:flex; gap:15px;"><span style="cursor:pointer; color:#aaa; font-style:italic;" onclick="renderContent();">← Back</span><span style="cursor:pointer; color:var(--p-blue); font-style:italic;" onclick='editMemory(${memoryJson})'>Edit</span><span style="cursor:pointer; color:#ffb3b3; font-style:italic;" onclick="deleteMemory(${d.id})">Delete</span></div>`;
+            const renderField = (label, val) => (val && val !== "undefined" && val !== "") ? `<p><strong>${label}:</strong> ${val}</p>` : '';
+            
+            document.getElementById('detail-view').innerHTML = `
+                ${d.occasion ? `<div class="occasion-celebration">Celebrating ${d.occasion}</div>` : ''}
+                <h1 style="font-family:'Playfair Display'; font-size: 42px; margin-bottom:10px; text-align:center;">${d.title || d.place}</h1>
+                <p style="font-style: italic; color: #888; text-align:center;">${formatDate(d.when)} at ${d.place}</p>
+                <div class="divider" style="width:60px; height:2px; background:var(--p-pink); margin: 20px auto;"></div>
+                ${d.image_url ? `<img src="${d.image_url}" class="memory-photo">` : ''}
+                <p style="font-size: 18px; text-align:center; max-width: 650px; margin: 0 auto 40px auto; line-height: 1.7; white-space: pre-wrap;">${d.details || ""}</p>
+                <div class="detail-grid">
+                    <div class="detail-box"><h3>His Perspective</h3>${renderField('Review', d.extras?.revHim)}${renderField('Rating', d.extras?.rateHim ? d.extras.rateHim + "/10" : "")}${renderField('Wore', d.extras?.woreHim)}${renderField('Ordered', d.extras?.orderHim)}${renderField('Favorite Part', d.extras?.favHim)}</div>
+                    <div class="detail-box"><h3>Her Perspective</h3>${renderField('Review', d.extras?.revHer)}${renderField('Rating', d.extras?.rateHer ? d.extras.rateHer + "/10" : "")}${renderField('Wore', d.extras?.woreHer)}${renderField('Ordered', d.extras?.orderHer)}${renderField('Favorite Part', d.extras?.favHer)}</div>
+                </div>`;
+        }
+
+        async function saveDate() {
+            const saveBtn = document.getElementById('save-memory-btn');
+            saveBtn.innerText = "Saving..."; saveBtn.disabled = true;
+            const place = document.getElementById('in-place').value, cat = document.getElementById('in-cat').value;
+            if(!place || !cat) { alert("Category and Place are required!"); saveBtn.innerText = "Save Memory"; saveBtn.disabled = false; return; }
+            
+            let imageUrl = null;
+            const fileInput = document.getElementById('in-img');
+            if(fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                const cleanName = file.name.replace(/[^a-z0-9.]/gi, '_').toLowerCase();
+                const path = `memories/${Date.now()}_${cleanName}`;
+                await supabaseClient.storage.from('photos').upload(path, file);
+                imageUrl = `${_URL}/storage/v1/object/public/photos/${path}`;
+            }
+
+            const id = document.getElementById('edit-id').value;
+            const payload = {
+                place, when: document.getElementById('in-when').value || null,
+                title: document.getElementById('in-title').value, category: cat, occasion: document.getElementById('in-occasion').value,
+                details: document.getElementById('in-details').value,
+                extras: {
+                    revHim: document.getElementById('rev-him').value || "", revHer: document.getElementById('rev-her').value || "",
+                    rateHim: document.getElementById('rate-him').value || "", rateHer: document.getElementById('rate-her').value || "",
+                    woreHim: document.getElementById('wore-him').value || "", woreHer: document.getElementById('wore-her').value || "",
+                    orderHim: document.getElementById('order-him').value || "", orderHer: document.getElementById('order-her').value || "",
+                    favHim: document.getElementById('fav-him').value || "", favHer: document.getElementById('fav-her').value || ""
+                }
+            };
+            if(imageUrl) payload.image_url = imageUrl;
+
+            try {
+                if(id) { await supabaseClient.from('dates').update(payload).eq('id', id); } 
+                else { await supabaseClient.from('dates').insert([payload]); }
+                closeModal(); 
+                await fetchData(); 
+                renderSidebar();
+                renderContent(); 
+            } catch (e) { alert("Save failed."); }
+            saveBtn.innerText = "Save Memory"; saveBtn.disabled = false;
+        }
+
+        function editMemory(d) {
+            openModal(); document.getElementById('modal-title').innerText = "Edit Memory";
+            document.getElementById('edit-id').value = d.id; 
+            document.getElementById('in-cat').value = d.category || "";
+            document.getElementById('in-place').value = d.place || ""; 
+            document.getElementById('in-when').value = d.when || "";
+            document.getElementById('in-title').value = d.title || ""; 
+            document.getElementById('in-occasion').value = d.occasion || "";
+            document.getElementById('in-details').value = d.details || "";
+            const ex = d.extras || {};
+            document.getElementById('rev-him').value = ex.revHim || ""; document.getElementById('rev-her').value = ex.revHer || "";
+            document.getElementById('rate-him').value = ex.rateHim || ""; document.getElementById('rate-her').value = ex.rateHer || "";
+            document.getElementById('wore-him').value = ex.woreHim || ""; document.getElementById('wore-her').value = ex.woreHer || "";
+            document.getElementById('order-him').value = ex.orderHim || ""; document.getElementById('order-her').value = ex.orderHer || "";
+            document.getElementById('fav-him').value = ex.favHim || ""; document.getElementById('fav-her').value = ex.favHer || "";
+            document.getElementById('opt-fields').style.display = 'block'; document.getElementById('extra-toggle-btn').style.display = 'none';
+        }
+
+        async function deleteMemory(id) { if(confirm("Delete forever?")) { await supabaseClient.from('dates').delete().eq('id', id); await fetchData(); renderSidebar(); renderContent(); } }
+        
+        function showFavoritesPage() {
+            resetViews(); document.getElementById('favorites-view').style.display = 'block';
+            document.getElementById('nav-all').classList.remove('active');
+            document.getElementById('nav-favs').classList.add('active');
+            const cats = ['All', ...new Set(dates.map(d => d.category))];
+            let html = `<h1 style="font-family:'Playfair Display'; text-align:center;">Our Top 10</h1>
+                        <div style="text-align:center; margin-bottom:30px;">Filter: ${cats.map(c => `<span style="cursor:pointer; margin:0 10px; text-decoration:${favCategoryFilter===c?'underline':'none'}" onclick="favCategoryFilter='${c}'; showFavoritesPage()">${c}</span>`).join('')}</div>
+                        <div class="fav-grid">`;
+            const getTop = (person) => dates.filter(d => (favCategoryFilter === 'All' || d.category === favCategoryFilter) && d.extras?.[person]).sort((a,b) => b.extras[person] - a.extras[person]).slice(0, 10);
+            ['rateHim', 'rateHer'].forEach(person => {
+                html += `<div class="fav-column"><h3>${person === 'rateHim' ? "His" : "Her"} Favorites</h3>`;
+                getTop(person).forEach((d, i) => { 
+                    const mJson = JSON.stringify(d).replace(/'/g, "&apos;");
+                    html += `<div class="fav-item" onclick='showFullMemory(${mJson})'><span>${i+1}. ${d.title || d.place}</span><strong>${d.extras?.[person]}/10</strong></div>`; 
+                });
+                html += `</div>`;
+            });
+            document.getElementById('favorites-view').innerHTML = html + `</div>`;
+        }
+        function resetViews() { ['dashboard-view', 'detail-view', 'favorites-view'].forEach(id => { document.getElementById(id).style.display = 'none'; }); document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active')); }
+        function setFilter(m, v) { filterMode = m; filterValue = v; currentLevel = 'PLACES'; renderContent(); renderSidebar(); }
+        
+        function formatDate(s) { 
+            if (!s || s === "null") return "A beautiful memory";
+            try {
+                // Formatting for UTC to prevent "Day Before" bugs common in browsers
+                const d = new Date(s);
+                return d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); 
+            } catch (e) { return "A beautiful memory"; }
+        }
+
+        function openModal() { document.querySelectorAll('.modal input, .modal textarea').forEach(e => { if(e.type !== 'file') e.value = ''; }); document.getElementById('edit-id').value = ''; document.getElementById('opt-fields').style.display = 'none'; document.getElementById('extra-toggle-btn').style.display = 'block'; document.getElementById('modal-overlay').style.display = 'flex'; }
+        function closeModal() { document.getElementById('modal-overlay').style.display = 'none'; }
+    </script>
+</body>
+</html>
